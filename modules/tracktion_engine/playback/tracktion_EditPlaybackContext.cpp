@@ -242,6 +242,13 @@ struct EditPlaybackContext::NodePlaybackContext
         playPending.store (true, std::memory_order_release);
     }
 
+    void stop()
+    {
+        // A play posted but not yet taken must not start after this
+        playPending.store (false, std::memory_order_release);
+        playHead.stop();
+    }
+
     bool isPlayPending() const
     {
         return playPending.load (std::memory_order_acquire);
@@ -1227,7 +1234,7 @@ bool EditPlaybackContext::isPlayPending() const
 void EditPlaybackContext::stop()
 {
     if (nodePlaybackContext)
-        nodePlaybackContext->playHead.stop();
+        nodePlaybackContext->stop();
 }
 
 std::optional<SyncPoint> EditPlaybackContext::getSyncPoint() const

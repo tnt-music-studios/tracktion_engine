@@ -576,12 +576,6 @@ struct TransportControl::PlayHeadWrapper
             ph->play();
     }
 
-    void play (TimeRange timeRange, bool looped)
-    {
-        if (auto ph = getNodePlayHead())
-            ph->play (tracktion::toSamples (timeRange, getSampleRate()), looped);
-    }
-
     void setRollInToLoop (TimePosition prerollStartTime)
     {
         if (auto ph = getNodePlayHead())
@@ -590,8 +584,8 @@ struct TransportControl::PlayHeadWrapper
 
     void stop()
     {
-        if (auto ph = getNodePlayHead())
-            ph->stop();
+        if (getNodePlayHead() != nullptr)
+            transport.playbackContext->stop();
     }
 
     bool isPlaying() const
@@ -1408,23 +1402,17 @@ void TransportControl::performPlay()
 
         if (playbackContext)
         {
-            if (looping && position.get() < getLoopRange().getStart())
-            {
-                // The roll-in is posted before the play, so the block that starts playback is
-                // already rendered from it rather than from the loop's start
-                playHeadWrapper->setLoopTimes (true, { transportState->startTime, transportState->endTime });
-                playbackContext->postRollInToLoop (position);
-                playHeadWrapper->postPlay();
-            }
-            else
-            {
-                playHeadWrapper->play ({ transportState->startTime, transportState->endTime }, looping);
+            // Where the play starts is posted before the play, and the audio thread takes the play at
+            // the start of a block: playback starts with a whole block, from that position. A cursor
+            // before the loop is posted as a roll-in, whose flag the audio thread owns
+            playHeadWrapper->setLoopTimes (looping, { transportState->startTime, transportState->endTime });
 
-                // Post the position change to be dispatched otherwise what we're effectively doing is setting
-                // the position for "this" block and it will get incremented the next block, actually starting
-                // playback 1 block from the start
+            if (looping && position.get() < getLoopRange().getStart())
+                playbackContext->postRollInToLoop (position);
+            else
                 playHeadWrapper->setPosition (position);
-            }
+
+            playHeadWrapper->postPlay();
         }
         else
         {
