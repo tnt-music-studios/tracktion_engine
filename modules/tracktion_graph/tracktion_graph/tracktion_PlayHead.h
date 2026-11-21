@@ -63,6 +63,10 @@ public:
     /** Starts playback from the last position. */
     void play();
 
+    /** Starts playback from the last position, played when the reference stream reaches the
+        given position. For starting a block whose reference range has not been set yet. */
+    void playFromReferencePosition (int64_t referenceSamplePosition);
+
     /** Takes the play position directly from the playout range.
         This is for rendering, where there will be no master stream to sync to.
         N.B. this disables looping.
@@ -206,6 +210,15 @@ inline void PlayHead::play (juce::Range<int64_t> rangeToPlay, bool looped)
 inline void PlayHead::play()
 {
     setPosition (getPosition());
+    speed = 1;
+}
+
+inline void PlayHead::playFromReferencePosition (int64_t referenceSamplePosition)
+{
+    SyncPositions newSyncPositions;
+    newSyncPositions.playoutSyncPosition = referenceSamplePositionToTimelinePositionUnlooped (referenceSamplePosition);
+    newSyncPositions.referenceSyncPosition = referenceSamplePosition;
+    setSyncPositions (newSyncPositions);
     speed = 1;
 }
 

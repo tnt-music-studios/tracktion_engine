@@ -307,9 +307,10 @@ struct EditPlaybackContext::NodePlaybackContext
 
     void nextBlockStarted()
     {
-        // Dispatch pending play
+        // Dispatch pending play. This block's reference range is not set yet: it starts where
+        // the last one ended, and the play is pinned there so the block renders the held position
         if (playPending.exchange (false, std::memory_order_acquire))
-            playHead.play();
+            playHead.playFromReferencePosition (static_cast<int64_t> (std::llround (referenceStreamRange.getEnd())));
     }
 
     void updateReferenceSampleRange (int numSamples)
