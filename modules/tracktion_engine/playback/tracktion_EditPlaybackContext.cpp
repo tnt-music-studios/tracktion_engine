@@ -274,7 +274,8 @@ struct EditPlaybackContext::NodePlaybackContext
 
     std::optional<TimePosition> getPendingPositionChange() const
     {
-        if (! positionUpdatePending.load (std::memory_order_relaxed))
+        if (! positionUpdatePending.load (std::memory_order_relaxed)
+             || pendingPositionJumpTimeValid.load (std::memory_order_relaxed))
             return {};
 
         return TimePosition::fromSeconds (pendingPosition.load (std::memory_order_relaxed));
@@ -391,6 +392,10 @@ struct EditPlaybackContext::NodePlaybackContext
 
             if (shouldPerformPositionChange)
             {
+                // The audible time is told before the post is taken: a reader that finds nothing
+                // posted then reads where the play head is going, never where it was
+                editPlaybackContext.audiblePlaybackTime = pendingPosition.load (std::memory_order_acquire);
+
                 if (positionUpdatePending.exchange (false))
                 {
                     const auto samplePos = timeToSample (pendingPosition.load (std::memory_order_acquire), sampleRate);
@@ -399,6 +404,8 @@ struct EditPlaybackContext::NodePlaybackContext
                         playHead.setRollInToLoop (samplePos);
                     else
                         playHead.setPosition (samplePos);
+
+                    editPlaybackContext.audiblePlaybackTime = sampleToTime (playHead.getPosition(), sampleRate);
                 }
             }
         }

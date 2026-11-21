@@ -169,7 +169,8 @@ public:
     */
     void postPosition (TimePosition positionToJumpTo, std::optional<TimePosition> whenToJump = {});
 
-    /** Returns a pending position change if there is one. */
+    /** Returns a position posted to be taken at the next block and not yet taken. A position
+        posted for a later time is not returned. */
     std::optional<TimePosition> getPendingPositionChange() const;
 
     /** Posts a position before the loop's start for the playhead to roll in to the loop from.

@@ -603,7 +603,14 @@ struct TransportControl::PlayHeadWrapper
     TimePosition getLiveTransportPosition() const
     {
         if (getNodePlayHead() != nullptr && transport.playbackContext != nullptr && transport.playbackContext->isPlaybackGraphAllocated())
+        {
+            // A position posted and not yet taken is where the play head will stand; the audible
+            // time is still the last block's
+            if (const auto posted = transport.playbackContext->getPendingPositionChange())
+                return *posted;
+
             return transport.playbackContext->getAudibleTimelineTime();
+        }
 
         return getPosition();
     }
