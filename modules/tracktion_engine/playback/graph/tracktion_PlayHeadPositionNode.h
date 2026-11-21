@@ -164,15 +164,15 @@ private:
                                      + (previous.advancing ? toSamples (TimeDuration (previous.extent), sampleRate) : 0);
         const bool discontinuous = unloopedPosition != previousEnd;
 
-        const auto runHeardFrom = (advancing && (! previous.advancing || discontinuous)) ? heardAt
-                                                                                          : previous.runHeardFrom;
+        const auto linearTime = TimePosition::fromSeconds (tracktion::graph::sampleToTime (unloopedPosition, sampleRate));
+        const auto runFrom = (advancing && (! previous.advancing || discontinuous)) ? linearTime
+                                                                                    : previous.runFrom;
 
         const std::optional<TimeRange> loop = audibleLoop ? std::optional<TimeRange> (timeRangeFromSamples (*audibleLoop, sampleRate))
                                                           : std::nullopt;
 
-        audibleTime.store ({ TimePosition::fromSeconds (time), heardAt, toSteadyDuration (numSamples), runHeardFrom,
-                             advancing, previous.discontinuities + (discontinuous ? 1u : 0u),
-                             TimePosition::fromSeconds (tracktion::graph::sampleToTime (unloopedPosition, sampleRate)), loop });
+        audibleTime.store ({ TimePosition::fromSeconds (time), heardAt, toSteadyDuration (numSamples), runFrom,
+                             advancing, previous.discontinuities + (discontinuous ? 1u : 0u), linearTime, loop });
     }
 
     void updateFromPreviousNode (NodeGraph* nodeGraphToReplace)

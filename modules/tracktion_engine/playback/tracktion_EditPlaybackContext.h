@@ -122,8 +122,9 @@ public:
         /** The piece's length. */
         std::chrono::steady_clock::duration extent {};
 
-        /** heardAt of the first advancing piece of the current run. */
-        std::chrono::steady_clock::time_point runHeardFrom;
+        /** Where the current run started: linearTime of its first advancing piece. While nothing
+            advances it is the last run's. */
+        TimePosition runFrom;
 
         /** True when the playhead advanced through this piece; false while stopped and while
             the audible time holds during the latency countdown after a jump. */
