@@ -340,6 +340,7 @@ public:
         {
             time        = rc->editTime.getStart();
             isPlaying   = rc->isPlaying;
+            speedRatio  = rc->playbackSpeedRatio;
 
             const auto loopTimeRange = plugin.edit.getTransport().getLoopRange();
             loopStart.set (loopTimeRange.getStart());
@@ -350,6 +351,7 @@ public:
         {
             time        = TimePosition();
             isPlaying   = false;
+            speedRatio  = 1.0;
         }
     }
 
@@ -362,19 +364,24 @@ public:
         auto& transport = plugin.edit.getTransport();
         auto localTime = time.load();
 
+        // A plugin sees the song re-timed to the speed its block was timed at: the same beats, at
+        // the heard tempo
+        const double speed = speedRatio.load();
+
         result.setIsPlaying (isPlaying);
         result.setIsRecording (transport.isRecording());
-        result.setEditOriginTime (transport.getTimeWhenStarted().inSeconds());
+        result.setEditOriginTime (transport.getTimeWhenStarted().inSeconds() / speed);
         result.setIsLooping (transport.looping);
 
         if (transport.looping)
             result.setLoopPoints (juce::AudioPlayHead::LoopPoints ({ loopStart.getPPQTime(), loopEnd.getPPQTime() }));
 
-        result.setTimeInSeconds (localTime.inSeconds());
-        result.setTimeInSamples (toSamples (localTime, plugin.sampleRate));
+        const double heardSeconds = localTime.inSeconds() / speed;
+        result.setTimeInSeconds (heardSeconds);
+        result.setTimeInSamples ((juce::int64) std::llround (heardSeconds * plugin.sampleRate));
 
         const auto timeSig = currentPos.getTimeSignature();
-        result.setBpm (currentPos.getTempo());
+        result.setBpm (currentPos.getTempo() * speed);
         result.setTimeSignature (juce::AudioPlayHead::TimeSignature ({ timeSig.numerator, timeSig.denominator }));
 
         const auto ppqPositionOfLastBarStart = currentPos.getPPQTimeOfBarStart();
@@ -391,6 +398,7 @@ private:
     tempo::Sequence::Position loopEnd { createPosition (plugin.edit.tempoSequence) };
     std::atomic<TimePosition> time { TimePosition() };
     std::atomic<bool> isPlaying { false };
+    std::atomic<double> speedRatio { 1.0 };
 
     AudioPlayHead::FrameRateType getFrameRate() const
     {
