@@ -112,6 +112,11 @@ struct PluginRenderContext
         still introduce their reported latency.
     */
     bool allowBypassedProcessing = false;
+
+    /** The timeline seconds per heard second this block was timed at.
+        A PluginNode sets it from its ProcessState; every other context is unscaled and leaves it at 1.
+    */
+    double playbackSpeedRatio = 1.0;
 };
 
 

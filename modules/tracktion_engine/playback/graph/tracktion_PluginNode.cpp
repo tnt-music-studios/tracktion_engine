@@ -317,12 +317,14 @@ void PluginNode::initialisePlugin (double sampleRateToUse, int blockSizeToUse)
 
 PluginRenderContext PluginNode::getPluginRenderContext (TimeRange editTime, juce::AudioBuffer<float>& destBuffer)
 {
-    return { &destBuffer,
-             0, destBuffer.getNumSamples(),
-             &midiMessageArray, 0.0,
-             editTime + automationAdjustmentTime,
-             playHeadState.playHead.isPlaying(), playHeadState.playHead.isUserDragging(),
-             isRendering, canProcessBypassed };
+    PluginRenderContext rc { &destBuffer,
+                             0, destBuffer.getNumSamples(),
+                             &midiMessageArray, 0.0,
+                             editTime + automationAdjustmentTime,
+                             playHeadState.playHead.isPlaying(), playHeadState.playHead.isUserDragging(),
+                             isRendering, canProcessBypassed };
+    rc.playbackSpeedRatio = getPlaybackSpeedRatio();
+    return rc;
 }
 
 void PluginNode::replaceLatencyProcessorIfPossible (NodeGraph* nodeGraphToReplace)
