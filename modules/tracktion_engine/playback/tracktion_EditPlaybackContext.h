@@ -119,8 +119,8 @@ public:
             the callback, plus the device's reported output latency. */
         std::chrono::steady_clock::time_point heardAt;
 
-        /** The piece's length. */
-        std::chrono::steady_clock::duration extent {};
+        /** The piece's length on the timeline. */
+        TimeDuration extent;
 
         /** Where the current run started: linearTime of its first advancing piece. While nothing
             advances it is the last run's. */
@@ -143,6 +143,9 @@ public:
             (rolling in to a loop counts as not looping: nothing wraps yet). Never empty: an empty
             range is no loop. */
         std::optional<TimeRange> loop;
+
+        /** Timeline seconds per heard second in this piece. */
+        double rate = 1.0;
     };
 
     /** Returns the most recently published AudibleTime. Retries only across an in-flight

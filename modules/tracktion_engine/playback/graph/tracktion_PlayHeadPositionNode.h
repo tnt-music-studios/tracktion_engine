@@ -84,6 +84,7 @@ private:
     {
         const int64_t pieceReferenceStart = getReferenceSampleRange().getStart();
         int64_t referenceSamplePosition = pieceReferenceStart;
+        const double rate = getPlaybackSpeedRatio();
 
         if (getPlayHeadState().didPlayheadJump() || updateReferencePositionOnJump)
         {
@@ -93,7 +94,8 @@ private:
 
         if (state->numLatencySamplesToCountDown > 0)
         {
-            const int64_t numSamplesToDecrement = std::min (state->numLatencySamplesToCountDown, numSamples);
+            const int64_t numSamplesToDecrement = std::min (state->numLatencySamplesToCountDown,
+                                                            (int64_t) std::llround ((double) numSamples / rate));
             state->numLatencySamplesToCountDown -= numSamplesToDecrement;
         }
 
@@ -102,7 +104,7 @@ private:
 
         if (advancing)
         {
-            referenceSamplePosition -= latencyNumSamples;
+            referenceSamplePosition -= (int64_t) std::llround (latencyNumSamples * rate);
         }
         else
         {
@@ -127,7 +129,7 @@ private:
         const double time = tracktion::graph::sampleToTime (timelinePosition, getSampleRate());
 
         playHeadTime = time;
-        publishAudibleTime (time, unloopedPosition, pieceReferenceStart, numSamples, advancing, audibleLoop);
+        publishAudibleTime (time, unloopedPosition, pieceReferenceStart, numSamples, advancing, audibleLoop, rate);
         updateReferencePositionOnJump = false;
     }
 
@@ -143,24 +145,25 @@ private:
     // changes a loop in three unsynchronized stores, so a piece rendered across a change may carry
     // a mixed record, and the next piece corrects it.
     void publishAudibleTime (double time, int64_t unloopedPosition, int64_t pieceReferenceStart,
-                             int64_t numSamples, bool advancing, std::optional<juce::Range<int64_t>> audibleLoop)
+                             int64_t numSamples, bool advancing, std::optional<juce::Range<int64_t>> audibleLoop,
+                             double rate)
     {
         const auto& processState = getProcessState();
         const double sampleRate = getSampleRate();
-        const auto toSteadyDuration = [sampleRate] (int64_t samples)
+        const auto toSteadyDuration = [sampleRate] (double samples)
         {
             return std::chrono::duration_cast<std::chrono::steady_clock::duration> (
-                std::chrono::duration<double> (double (samples) / sampleRate));
+                std::chrono::duration<double> (samples / sampleRate));
         };
 
         const auto heardAt = processState.heardAtBlockStart
-                              + toSteadyDuration (pieceReferenceStart - processState.blockReferenceStart);
+                              + toSteadyDuration (double (pieceReferenceStart - processState.blockReferenceStart) / rate);
 
         // This node is the record's only writer, so the load reads its own last store and never retries.
         const auto previous = audibleTime.load();
         // Both values were whole samples when stored, so the round trip is exact.
         const int64_t previousEnd = toSamples (previous.linearTime, sampleRate)
-                                     + (previous.advancing ? toSamples (TimeDuration (previous.extent), sampleRate) : 0);
+                                     + (previous.advancing ? toSamples (previous.extent, sampleRate) : 0);
         const bool discontinuous = unloopedPosition != previousEnd;
 
         const auto linearTime = TimePosition::fromSeconds (tracktion::graph::sampleToTime (unloopedPosition, sampleRate));
@@ -170,8 +173,9 @@ private:
         const std::optional<TimeRange> loop = audibleLoop ? std::optional<TimeRange> (timeRangeFromSamples (*audibleLoop, sampleRate))
                                                           : std::nullopt;
 
-        audibleTime.store ({ TimePosition::fromSeconds (time), heardAt, toSteadyDuration (numSamples), runFrom,
-                             advancing, previous.discontinuities + (discontinuous ? 1u : 0u), linearTime, loop });
+        audibleTime.store ({ TimePosition::fromSeconds (time), heardAt, TimeDuration::fromSamples (numSamples, sampleRate),
+                             runFrom, advancing, previous.discontinuities + (discontinuous ? 1u : 0u), linearTime, loop,
+                             rate });
     }
 
     void updateFromPreviousNode (NodeGraph* nodeGraphToReplace)
