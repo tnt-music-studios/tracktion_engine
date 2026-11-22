@@ -207,6 +207,20 @@ public:
     TimecodeSnapType getSnapType() const noexcept               { return currentSnapType; }
 
     //==============================================================================
+    /** Sets the playback speed, in timeline seconds per heard second.
+        It is held for the Edit's lifetime, across playback context recreations, and read on
+        the audio thread at the start of each block.
+    */
+    void setPlaybackSpeed (double newSpeed)
+    {
+        jassert (newSpeed > 0.0);
+        playbackSpeed.store (newSpeed, std::memory_order_relaxed);
+    }
+
+    /** Returns the playback speed, in timeline seconds per heard second. */
+    double getPlaybackSpeed() const                             { return playbackSpeed.load (std::memory_order_relaxed); }
+
+    //==============================================================================
     /** Returns the active EditPlaybackContext if this Edit is attached to the DeviceManager for playback. */
     EditPlaybackContext* getCurrentPlaybackContext() const      { return playbackContext.get(); }
 
@@ -416,6 +430,7 @@ private:
     int loopUpdateCounter = 10;
     bool isStopInProgress = false;
     bool recordingIsStoppingFlag = false;
+    std::atomic<double> playbackSpeed { 1.0 };
 
     std::unique_ptr<ScreenSaverDefeater> screenSaverDefeater;
 

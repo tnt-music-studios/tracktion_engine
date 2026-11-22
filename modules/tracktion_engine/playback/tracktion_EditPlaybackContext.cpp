@@ -357,14 +357,15 @@ struct EditPlaybackContext::NodePlaybackContext
             numSamples = juce::roundToInt (numSamples * (1.0 + (speedCompensation * 0.01)));
 
         double sampleDuration = static_cast<double> (numSamples);
+        const double scale = blockLengthScaleFactor * editPlaybackContext.transport.getPlaybackSpeed();
 
-        if (blockLengthScaleFactor != 1.0)
-            sampleDuration *= blockLengthScaleFactor;
+        if (scale != 1.0)
+            sampleDuration *= scale;
 
         referenceStreamRange = juce::Range<double>::withStartAndLength (referenceStreamRange.getEnd(), sampleDuration);
         enterRange (getReferenceSampleRange());
         numSamplesToProcess = static_cast<choc::buffer::FrameCount> (numSamples);
-        processState.setPlaybackSpeedRatio (blockLengthScaleFactor);
+        processState.setPlaybackSpeedRatio (scale);
 
         // This needs to be called after the playhead reference range has been set above
         checkForTempoSequenceChanges();
