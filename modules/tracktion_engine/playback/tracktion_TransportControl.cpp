@@ -1235,6 +1235,9 @@ void TransportControl::setLoopRange (TimeRange times)
 
     loopPoint1 = juce::jlimit (earliestPosition(), maxEndTime, times.getStart());
     loopPoint2 = juce::jlimit (earliestPosition(), maxEndTime, times.getEnd());
+
+    // The play head learns the range now, as it does the flag, not at the next poll
+    pushLoopToPlayHead();
 }
 
 TimeRange TransportControl::getLoopRange() const noexcept
