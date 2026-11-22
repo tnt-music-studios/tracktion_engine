@@ -77,7 +77,7 @@ public:
     {
         auto inputBuffer = input->getProcessedOutput().audio;
         auto& inputMidi = input->getProcessedOutput().midi;
-        auto numSamples = (int) pc.referenceSampleRange.getLength();
+        auto numSamples = (int) pc.numSamples;
         jassert (pc.buffers.audio.getNumChannels() == 0 || numSamples == (int) pc.buffers.audio.getNumFrames());
 
         latencyProcessor->writeAudio (inputBuffer);
