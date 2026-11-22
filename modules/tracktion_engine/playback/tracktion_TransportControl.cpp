@@ -570,12 +570,6 @@ struct TransportControl::PlayHeadWrapper
                                          : 44100.0;
     }
 
-    void play()
-    {
-        if (auto ph = getNodePlayHead())
-            ph->play();
-    }
-
     void setRollInToLoop (TimePosition prerollStartTime)
     {
         if (auto ph = getNodePlayHead())
@@ -590,26 +584,27 @@ struct TransportControl::PlayHeadWrapper
 
     bool isPlaying() const
     {
-        if (transport.playbackContext && transport.playbackContext->isPlayPending())
-            return true;
-
-        if (auto ph = getNodePlayHead())
-            return ph->isPlaying();
-
-        return false;
+        return transport.playbackContext != nullptr
+                && (transport.playbackContext->isPlayPending() || transport.playbackContext->isPlaying());
     }
 
     /** Returns the transport position to show in the UI, taking in to account any latency. */
     TimePosition getLiveTransportPosition() const
     {
-        if (getNodePlayHead() != nullptr && transport.playbackContext != nullptr && transport.playbackContext->isPlaybackGraphAllocated())
+        if (getNodePlayHead() != nullptr)
         {
-            // A position posted and not yet taken is where the play head will stand; the audible
-            // time is still the last block's
+            // A position posted and not yet taken is where the play head will stand
             if (const auto posted = transport.playbackContext->getPendingPositionChange())
                 return *posted;
 
-            return transport.playbackContext->getAudibleTimelineTime();
+            // At rest, or with a stop requested, the play head stands at the end of what played,
+            // with or without a graph
+            if (const auto rest = transport.playbackContext->getRestPosition())
+                return *rest;
+
+            // Playing, the audible time is where the last block began
+            if (transport.playbackContext->isPlaybackGraphAllocated())
+                return transport.playbackContext->getAudibleTimelineTime();
         }
 
         return getPosition();

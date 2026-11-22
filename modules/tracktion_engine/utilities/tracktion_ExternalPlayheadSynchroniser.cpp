@@ -80,7 +80,7 @@ void synchroniseEditPosition (Edit& edit, const juce::AudioPlayHead::CurrentPosi
                 epc->postPosition (toPosition (timeOffset));
 
             if (! epc->isPlaying())
-                epc->play();
+                epc->postPlay();
         }
         else
         {

@@ -239,14 +239,17 @@ struct EditPlaybackContext::NodePlaybackContext
 
     void postPlay()
     {
+        // A stop requested but not yet taken is withdrawn: the play head plays on
+        stopPending.store (false, std::memory_order_release);
         playPending.store (true, std::memory_order_release);
     }
 
     void stop()
     {
-        // A play posted but not yet taken must not start after this
+        // A play posted but not yet taken must not start after this. The stop itself is taken by
+        // the audio thread at the next block's start, so the block in flight plays out
         playPending.store (false, std::memory_order_release);
-        playHead.stop();
+        stopPending.store (true, std::memory_order_release);
     }
 
     bool isPlayPending() const
@@ -279,6 +282,33 @@ struct EditPlaybackContext::NodePlaybackContext
             return {};
 
         return TimePosition::fromSeconds (pendingPosition.load (std::memory_order_relaxed));
+    }
+
+    /** Where the play head rests: its position when stopped, and the end of the block in flight
+        when a stop has been requested and not yet taken. nullopt while it plays on. */
+    std::optional<TimePosition> getRestPosition() const
+    {
+        for (;;)
+        {
+            const auto boundary = blockBoundary.load();
+
+            if ((boundary & 1u) != 0)
+                continue;
+
+            const bool stopping = stopPending.load (std::memory_order_acquire);
+            const bool playing = playHead.isPlaying();
+            const auto position = (stopping && playing)
+                                      ? playHead.referenceSamplePositionToTimelinePosition (playHead.getReferenceSampleRange().getEnd())
+                                      : playHead.getPosition();
+
+            if (blockBoundary.load() != boundary)
+                continue;
+
+            if (playing && ! stopping)
+                return {};
+
+            return TimePosition::fromSamples (position, getSampleRate());
+        }
     }
 
     void postRollInToLoop (double newPosition)
@@ -332,7 +362,7 @@ struct EditPlaybackContext::NodePlaybackContext
             sampleDuration *= blockLengthScaleFactor;
 
         referenceStreamRange = juce::Range<double>::withStartAndLength (referenceStreamRange.getEnd(), sampleDuration);
-        playHead.setReferenceSampleRange (getReferenceSampleRange());
+        enterRange (getReferenceSampleRange());
         numSamplesToProcess = static_cast<choc::buffer::FrameCount> (numSamples);
         processState.setPlaybackSpeedRatio (blockLengthScaleFactor);
 
@@ -342,6 +372,11 @@ struct EditPlaybackContext::NodePlaybackContext
 
     void resyncToReferenceSampleRange (juce::Range<int64_t> newReferenceSampleRange)
     {
+        // No block is in flight on a resync, so the play head first stands where its next block
+        // would have started, the end of what played, and a requested stop is taken there
+        const auto end = getReferenceSampleRange().getEnd();
+        enterRange ({ end, end });
+
         const double sampleRate = getSampleRate();
         const auto currentPos = tracktion::graph::sampleToTime (playHead.getPosition(), sampleRate);
         referenceStreamRange = juce::Range<double> (static_cast<double> (newReferenceSampleRange.getStart()),
@@ -479,6 +514,8 @@ private:
     juce::Range<double> referenceStreamRange;
     std::atomic<double> pendingPosition { 0.0 }, pendingPositionJumpTime { 0.0 };
     std::atomic<bool> positionUpdatePending { false }, pendingRollInToLoop { false }, pendingPositionJumpTimeValid { false }, playPending { false };
+    std::atomic<bool> stopPending { false };
+    std::atomic<uint32_t> blockBoundary { 0 };   // odd while the play head is entering a range
     double speedCompensation = 0.0, blockLengthScaleFactor = 1.0;
     std::vector<std::unique_ptr<juce::LagrangeInterpolator>> interpolators;
     bool isUsingInterpolator = false;
@@ -490,6 +527,20 @@ private:
     };
 
     TempoState tempoState;
+
+    /** The play head enters a range, and a stop requested and not yet taken is taken at its
+        start. A block's range starts where the last one ended, so the stop rests at the end of
+        what played. Bracketed so getRestPosition() never reads across it. */
+    void enterRange (juce::Range<int64_t> range)
+    {
+        blockBoundary.fetch_add (1);
+        playHead.setReferenceSampleRange (range);
+
+        if (stopPending.exchange (false, std::memory_order_acquire))
+            playHead.stop();
+
+        blockBoundary.fetch_add (1);
+    }
 
     juce::Range<int64_t> getReferenceSampleRange() const
     {
@@ -689,7 +740,9 @@ void EditPlaybackContext::clearNodes()
     // so we need to explicity call clearNode
     if (nodePlaybackContext)
     {
-        nodePlaybackContext->playHead.stop();
+        // Requested like every other stop: the next block's start takes it, or a resync does
+        // when no block is in flight
+        nodePlaybackContext->stop();
         nodePlaybackContext->clearNode();
         nodePlaybackContext->setNumThreads (0);
     }
@@ -1120,8 +1173,8 @@ void EditPlaybackContext::blockUntilSyncPointChange()
 
 bool EditPlaybackContext::isPlaying() const
 {
-    return nodePlaybackContext ? nodePlaybackContext->playHead.isPlaying()
-                               : false;
+    // A play head with a stop requested and not yet taken is at rest
+    return nodePlaybackContext && ! nodePlaybackContext->getRestPosition().has_value();
 }
 
 bool EditPlaybackContext::isLooping() const
@@ -1212,16 +1265,18 @@ std::optional<TimePosition> EditPlaybackContext::getPendingPositionChange() cons
     return {};
 }
 
+std::optional<TimePosition> EditPlaybackContext::getRestPosition() const
+{
+    if (nodePlaybackContext)
+        return nodePlaybackContext->getRestPosition();
+
+    return {};
+}
+
 void EditPlaybackContext::postRollInToLoop (TimePosition rollInStart)
 {
     if (nodePlaybackContext)
         nodePlaybackContext->postRollInToLoop (rollInStart.inSeconds());
-}
-
-void EditPlaybackContext::play()
-{
-    if (nodePlaybackContext)
-        nodePlaybackContext->playHead.play();
 }
 
 void EditPlaybackContext::postPlay()

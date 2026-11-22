@@ -97,8 +97,7 @@ private:
             state->numLatencySamplesToCountDown -= numSamplesToDecrement;
         }
 
-        // Read once: the message thread can stop the playhead mid-call, and the published
-        // record's flag has to agree with the hold chosen here.
+        // Read once, so the published record's flag agrees with the hold chosen here.
         const bool advancing = getPlayHead().isPlaying() && state->numLatencySamplesToCountDown <= 0;
 
         if (advancing)
@@ -136,8 +135,8 @@ private:
     // published record is the predecessor -- the context's seed before the first piece -- so a
     // rebuilt node judges its first piece against it too. A piece continues the record when it
     // starts where that one ended, or where it held, on the play head's unlooped axis; anything
-    // else (a seek, a tempo remap, a stop's replay, a device restart, a latency pin after a
-    // rebuild) is counted, so a reader that skips pieces still sees that the timeline jumped.
+    // else (a seek, a tempo remap, a device restart, a latency pin after a rebuild) is counted,
+    // so a reader that skips pieces still sees that the timeline jumped.
     // A loop wrap continues the record: the unlooped axis runs on through it. A loop change
     // re-seats the play head and is counted when that moves the unlooped position. The loop is
     // the one the audible time is heard in, read beside the position, not with it; the play head

@@ -131,7 +131,7 @@ public:
         bool advancing = false;
 
         /** Count of pieces that did not continue their predecessor's on the unlooped axis:
-            seeks, tempo remaps, stops, device restarts, and a loop engaged, moved or released
+            seeks, tempo remaps, device restarts, and a loop engaged, moved or released
             in a way that re-seats the play head. A loop wrap continues. */
         uint32_t discontinuities = 0;
 
@@ -173,13 +173,16 @@ public:
         posted for a later time is not returned. */
     std::optional<TimePosition> getPendingPositionChange() const;
 
+    /** Returns where the play head rests: its position when stopped, and the end of the block
+        in flight when a stop has been requested and not yet taken. nullopt while it plays on. */
+    std::optional<TimePosition> getRestPosition() const;
+
     /** Posts a position before the loop's start for the playhead to roll in to the loop from.
         Like postPosition, it's dispatched at the start of the next block, so posting it before
         postPlay() means playback starts from it.
     */
     void postRollInToLoop (TimePosition rollInStart);
 
-    void play();
     void stop();
 
     /** Posts a transport position change so play can be synconrised with the next block. */
