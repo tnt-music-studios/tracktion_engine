@@ -18,7 +18,8 @@ namespace tracktion::inline engine {
     use this to find out about its progress.
 */
 class SmartThumbnail   : public juce::AudioThumbnailBase,
-                         private juce::Timer
+                         private juce::Timer,
+                         private juce::ChangeListener
 {
 public:
     //==============================================================================
@@ -124,6 +125,7 @@ private:
     float lastProgress = 0.0f;
 
     void timerCallback() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void fileWasChanged();
     void createThumbnailReader();
 

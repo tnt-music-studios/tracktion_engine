@@ -591,6 +591,7 @@ SmartThumbnail::SmartThumbnail (Engine& e, const AudioFile& f, juce::Component& 
 {
     TRACKTION_ASSERT_MESSAGE_THREAD
     assert (thumbnail && "thumbnail must be valid!");
+    thumbnail->addChangeListener (this);
     startTimer (initialTimerDelay);
     engine.getAudioFileManager().activeThumbnails.add (this);
     engine.getAudioFileManager().thumbnailMap[thumbnail.get()] = this;
@@ -607,6 +608,7 @@ SmartThumbnail::~SmartThumbnail()
 
     engine.getAudioFileManager().thumbnailMap.erase (thumbnail.get());
     engine.getAudioFileManager().activeThumbnails.removeAllInstancesOf (this);
+    thumbnail->removeChangeListener (this);
     thumbnail->clear();
 }
 
@@ -816,6 +818,11 @@ void SmartThumbnail::addBlock (juce::int64 sampleNumberInSource, const juce::Aud
 }
 
 //==============================================================================
+void SmartThumbnail::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    component.repaint();
+}
+
 void SmartThumbnail::timerCallback()
 {
     CRASH_TRACER
