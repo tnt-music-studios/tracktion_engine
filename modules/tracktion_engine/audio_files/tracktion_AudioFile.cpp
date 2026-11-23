@@ -820,7 +820,10 @@ void SmartThumbnail::addBlock (juce::int64 sampleNumberInSource, const juce::Aud
 //==============================================================================
 void SmartThumbnail::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    component.repaint();
+    // While the thumbnail builds, the timer repaints its progress, which shows a close view's
+    // finer points too.
+    if (isFullyLoaded())
+        component.repaint();
 }
 
 void SmartThumbnail::timerCallback()
