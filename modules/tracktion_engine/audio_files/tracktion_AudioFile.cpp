@@ -412,86 +412,6 @@ AudioFileInfo AudioFileInfo::parse (const AudioFile& file)
 }
 
 //==============================================================================
-class TracktionThumbnailCache  : public juce::AudioThumbnailCache
-{
-public:
-    TracktionThumbnailCache (Engine& e)
-       #if JUCE_DEBUG
-        : juce::AudioThumbnailCache (3)
-       #else
-        : juce::AudioThumbnailCache (50)
-       #endif
-        , engine (e)
-    {
-    }
-
-    void saveNewlyFinishedThumbnail (const juce::AudioThumbnailBase& thumb, juce::int64 hash) override
-    {
-        CRASH_TRACER
-        auto st = getActiveSmartThumbnail (thumb);
-        auto thumbFile = getThumbFile (st, hash);
-
-        if (thumbFile.deleteFile())
-        {
-            thumbFile.getParentDirectory().createDirectory();
-
-            juce::FileOutputStream fo (thumbFile);
-
-            if (! fo.openedOk())
-                return;
-
-            thumb.saveTo (fo);
-        }
-    }
-
-    bool loadNewThumb (juce::AudioThumbnailBase& thumb, juce::int64 hash) override
-    {
-        CRASH_TRACER
-        auto st = getActiveSmartThumbnail (thumb);
-        auto thumbFile = getThumbFile (st, hash);
-
-        if (st != nullptr
-              && st->file.getFile().getLastModificationTime() > thumbFile.getLastModificationTime()
-                                                                  + juce::RelativeTime::seconds (0.1))
-        {
-            thumbFile.deleteFile();
-            return false;
-        }
-
-        juce::FileInputStream fin (thumbFile);
-        return fin.openedOk() && thumb.loadFrom (fin);
-    }
-
-private:
-    Engine& engine;
-
-    juce::File getThumbFolder (Edit* edit) const
-    {
-        if (edit != nullptr)
-            return edit->getTempDirectory (false);
-
-        return engine.getTemporaryFileManager().getThumbnailsFolder();
-    }
-
-    SmartThumbnail* getActiveSmartThumbnail (const juce::AudioThumbnailBase& thumb)
-    {
-        auto& map = engine.getAudioFileManager().thumbnailMap;
-
-        if (auto found = map.find (&thumb); found != map.end())
-            return found->second;
-
-        return nullptr;
-    }
-
-    juce::File getThumbFile (const SmartThumbnail* st, HashCode hash) const
-    {
-        auto thumbFolder = getThumbFolder (st != nullptr ? st->edit : nullptr);
-
-        return thumbFolder.getChildFile ("thumbnail_" + juce::String::toHexString (hash) + ".thumb");
-    }
-};
-
-//==============================================================================
 struct MemoryBufferReader  : public AudioFormatReaderWithTimeout
 {
     MemoryBufferReader (choc::buffer::InterleavedView<const float> buf, double sr)
@@ -594,7 +514,6 @@ SmartThumbnail::SmartThumbnail (Engine& e, const AudioFile& f, juce::Component& 
     thumbnail->addChangeListener (this);
     startTimer (initialTimerDelay);
     engine.getAudioFileManager().activeThumbnails.add (this);
-    engine.getAudioFileManager().thumbnailMap[thumbnail.get()] = this;
 
     // Ensure the AudioFileManager knows about this type of thumbnail
     auto& thumbRef = *thumbnail; // Work around a clang warning
@@ -606,7 +525,6 @@ SmartThumbnail::~SmartThumbnail()
 {
     TRACKTION_ASSERT_MESSAGE_THREAD
 
-    engine.getAudioFileManager().thumbnailMap.erase (thumbnail.get());
     engine.getAudioFileManager().activeThumbnails.removeAllInstancesOf (this);
     thumbnail->removeChangeListener (this);
     thumbnail->clear();
@@ -875,7 +793,12 @@ void SmartThumbnail::timerCallback()
 
 //==============================================================================
 AudioFileManager::AudioFileManager (Engine& e)
-    : engine (e), cache (e), thumbnailCache (std::make_unique<TracktionThumbnailCache> (e))
+    : engine (e), cache (e),
+     #if JUCE_DEBUG
+      thumbnailCache (3)
+     #else
+      thumbnailCache (50)
+     #endif
 {
 }
 
@@ -1050,7 +973,7 @@ void AudioFileManager::callListeners (const AudioFile& file)
     for (auto h : thumbnailTypeHashes)
     {
         const auto hashCode = hash ((size_t) file.getHash(), h);
-        thumbnailCache->removeThumb (static_cast<juce::int64> (hashCode));
+        thumbnailCache.removeThumb (static_cast<juce::int64> (hashCode));
     }
 
     const juce::ScopedLock sl (activeThumbnailLock);

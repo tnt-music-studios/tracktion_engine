@@ -55,9 +55,6 @@ public:
     void ressetToDefaultLocation();
 
     /** */
-    juce::File getThumbnailsFolder() const;
-
-    /** */
     juce::File getTempFile (const juce::String& filename) const;
 
     /** */

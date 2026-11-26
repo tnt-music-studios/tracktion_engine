@@ -243,11 +243,6 @@ juce::File TemporaryFileManager::getUniqueTempFile (const juce::String& prefix, 
                   .getNonexistentSibling();
 }
 
-juce::File TemporaryFileManager::getThumbnailsFolder() const
-{
-    return getTempDirectory().getChildFile ("thumbnails");
-}
-
 //==============================================================================
 static juce::String getClipProxyPrefix()                { return "clip_"; }
 static juce::String getFileProxyPrefix()                { return "proxy_"; }

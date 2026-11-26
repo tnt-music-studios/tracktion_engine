@@ -10,8 +10,6 @@
 
 namespace tracktion::inline engine {
 
-class TracktionThumbnailCache;
-
 //==============================================================================
 /**
 */
@@ -46,7 +44,7 @@ public:
     /// AudioFormatReaderWithTimeout for it. Returns nullptr otherwise.
     std::unique_ptr<AudioFormatReaderWithTimeout> createMemoryReader (const AudioFile&) const;
 
-    juce::AudioThumbnailCache& getAudioThumbnailCache()     { return *thumbnailCache; }
+    juce::AudioThumbnailCache& getAudioThumbnailCache()     { return thumbnailCache; }
 
     Engine& engine;
     AudioProxyGenerator proxyGenerator;
@@ -68,11 +66,9 @@ private:
     void callListeners (const AudioFile&);
     void callListenersOnMessageThread (const AudioFile&);
 
-    friend class TracktionThumbnailCache;
     friend class SmartThumbnail;
-    std::unique_ptr<juce::AudioThumbnailCache> thumbnailCache;
+    juce::AudioThumbnailCache thumbnailCache;
     std::set<size_t> thumbnailTypeHashes;
-    std::unordered_map<const juce::AudioThumbnailBase*, SmartThumbnail*> thumbnailMap;
     juce::Array<SmartThumbnail*> activeThumbnails;
     juce::CriticalSection activeThumbnailLock;
 
