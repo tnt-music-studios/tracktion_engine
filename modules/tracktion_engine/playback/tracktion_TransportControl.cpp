@@ -840,6 +840,7 @@ void TransportControl::ensureContextAllocated (bool alwaysReallocate)
     if (playbackContext == nullptr)
     {
         playbackContext = std::make_unique<EditPlaybackContext> (*this);
+        playbackContext->setInsertOptionalLastStageNodeForDeviceCallback (insertOptionalLastStageNodeForDeviceCallback);
         playbackContext->createPlayAudioNodes (start);
         transportState->playbackContextAllocation = transportState->playbackContextAllocation + 1;
     }
@@ -859,6 +860,16 @@ void TransportControl::freePlaybackContext()
     playbackContext.reset();
     clearPlayingFlags();
     transportState->playbackContextAllocation = std::max (0, transportState->playbackContextAllocation - 1);
+}
+
+void TransportControl::setInsertOptionalLastStageNodeForDeviceCallback (std::function<std::unique_ptr<graph::Node> (OutputDevice&,
+                                                                                                                   const CreateNodeParams&,
+                                                                                                                   std::unique_ptr<graph::Node>)> callback)
+{
+    insertOptionalLastStageNodeForDeviceCallback = std::move (callback);
+
+    if (playbackContext)
+        playbackContext->setInsertOptionalLastStageNodeForDeviceCallback (insertOptionalLastStageNodeForDeviceCallback);
 }
 
 void TransportControl::triggerClearDevicesOnStop()

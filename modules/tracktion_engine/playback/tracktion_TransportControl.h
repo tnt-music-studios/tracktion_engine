@@ -8,7 +8,14 @@
     Tracktion Engine uses a GPL/commercial licence - see LICENCE.md for details.
 */
 
+namespace tracktion::inline graph
+{
+    class Node;
+}
+
 namespace tracktion::inline engine {
+
+struct CreateNodeParams;
 
 /** Moves the transport to the start of the selected objects. */
 void toStart (TransportControl&, const SelectableList&);
@@ -241,6 +248,16 @@ public:
     */
     void freePlaybackContext();
 
+    /** Sets the callback every playback context of this transport uses to add an additional
+        final Node to each output device's chain, including a context created later, which
+        builds its first graph with it. The current context, if any, uses it from its next graph
+        build, so call Edit::restartPlayback() afterwards to apply it there.
+        See EditPlaybackContext::setInsertOptionalLastStageNodeForDeviceCallback.
+    */
+    void setInsertOptionalLastStageNodeForDeviceCallback (std::function<std::unique_ptr<graph::Node> (OutputDevice&,
+                                                                                                      const CreateNodeParams&,
+                                                                                                      std::unique_ptr<graph::Node>)>);
+
     /** Triggers a graph rebuild when playback stops. Used internally to adjust
         latency in response to plugin reported latency changes.
     */
@@ -423,6 +440,9 @@ private:
     std::unique_ptr<TransportState> transportState;
     std::unique_ptr<EditPlaybackContext> playbackContext;
     MonotonicBeat lastContextMonotonicBeat;     // where a freed context's beat count got to
+    std::function<std::unique_ptr<graph::Node> (OutputDevice&,
+                                                const CreateNodeParams&,
+                                                std::unique_ptr<graph::Node>)> insertOptionalLastStageNodeForDeviceCallback;
     juce::ListenerList<Listener> listeners;
 
     TimecodeSnapType currentSnapType;

@@ -35,7 +35,8 @@ public:
         when the playback graph is (re)built. See CreateNodeParams::insertOptionalLastStageNodeForDevice.
         The callback is applied on the next graph build, so call reallocate()/Edit::restartPlayback()
         afterwards to apply it. As the context is recreated each time it's allocated, clients should
-        re-set this from TransportControl::Listener::playbackContextChanged().
+        set it through TransportControl::setInsertOptionalLastStageNodeForDeviceCallback(), which
+        hands it to every new context.
     */
     void setInsertOptionalLastStageNodeForDeviceCallback (std::function<std::unique_ptr<graph::Node> (OutputDevice&,
                                                                                                       const CreateNodeParams&,
