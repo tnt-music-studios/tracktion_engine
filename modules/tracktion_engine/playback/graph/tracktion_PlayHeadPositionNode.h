@@ -148,7 +148,7 @@ private:
                              int64_t numSamples, bool advancing, std::optional<juce::Range<int64_t>> audibleLoop,
                              double rate)
     {
-        const auto& processState = getProcessState();
+        const auto& blockState = getProcessState();
         const double sampleRate = getSampleRate();
         const auto toSteadyDuration = [sampleRate] (double samples)
         {
@@ -156,8 +156,8 @@ private:
                 std::chrono::duration<double> (samples / sampleRate));
         };
 
-        const auto heardAt = processState.heardAtBlockStart
-                              + toSteadyDuration (double (pieceReferenceStart - processState.blockReferenceStart) / rate);
+        const auto heardAt = blockState.heardAtBlockStart
+                              + toSteadyDuration (double (pieceReferenceStart - blockState.blockReferenceStart) / rate);
 
         // This node is the record's only writer, so the load reads its own last store and never retries.
         const auto previous = audibleTime.load();
