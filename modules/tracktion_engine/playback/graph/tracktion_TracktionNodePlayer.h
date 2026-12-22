@@ -62,6 +62,12 @@ public:
         return nodePlayer.getNode();
     }
 
+    /** Returns the current graph's latency. @see tracktion::graph::NodeGraph::latencyNumSamples */
+    int getLatencySamples() const
+    {
+        return nodePlayer.getLatencySamples();
+    }
+
     void setNode (std::unique_ptr<tracktion::graph::Node> newNode)
     {
         nodePlayer.setNode (std::move (newNode));

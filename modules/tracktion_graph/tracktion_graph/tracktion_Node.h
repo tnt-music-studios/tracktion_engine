@@ -124,6 +124,11 @@ struct NodeGraph
     std::unique_ptr<Node> rootNode;
     std::vector<Node*> orderedNodes;
     std::vector<NodeAndID> sortedNodes;
+
+    /** The delay between the play head and the graph's output. A graph that compensates for
+        latency delays every path to its slowest, so this is the root's latency; one that
+        doesn't delays nothing to match, so it is none. */
+    int latencyNumSamples = 0;
 };
 
 
@@ -813,6 +818,9 @@ inline std::unique_ptr<NodeGraph> createNodeGraph (std::unique_ptr<Node> rootNod
     nodeGraph->rootNode = std::move (rootNode);
     nodeGraph->orderedNodes = std::move (orderedNodes);
     nodeGraph->sortedNodes = std::move (sortedNodes);
+    nodeGraph->latencyNumSamples = disableLatencyCompensation
+                                     ? 0
+                                     : nodeGraph->rootNode->getNodeProperties().latencyNumSamples;
 
     return nodeGraph;
 }

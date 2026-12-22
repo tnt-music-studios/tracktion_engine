@@ -513,7 +513,7 @@ private:
             nodePlayer->setNumThreads (0);
             nodePlayer->prepareToPlay (sampleRate, (int) blockSize);
 
-            numLatencySamplesToDrop = nodePlayer->getNode()->getNodeProperties().latencyNumSamples;
+            numLatencySamplesToDrop = nodePlayer->getLatencySamples();
             totalSamples += numLatencySamplesToDrop;
 
             audioBuffer = choc::buffer::ChannelArrayBuffer<float> ((choc::buffer::ChannelCount) numDestChannels, (choc::buffer::FrameCount) blockSize);

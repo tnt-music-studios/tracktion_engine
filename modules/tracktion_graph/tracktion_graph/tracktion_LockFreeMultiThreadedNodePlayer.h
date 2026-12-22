@@ -248,6 +248,12 @@ public:
         return rootNode;
     }
 
+    /** Returns the current graph's latency. @see NodeGraph::latencyNumSamples */
+    int getLatencySamples() const
+    {
+        return lastGraphPosted != nullptr ? lastGraphPosted->latencyNumSamples : 0;
+    }
+
     /** Process a block of the Node. */
     int process (const Node::ProcessContext&);
 

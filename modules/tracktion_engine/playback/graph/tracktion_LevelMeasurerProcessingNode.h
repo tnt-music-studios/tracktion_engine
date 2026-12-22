@@ -71,7 +71,7 @@ public:
             }
         }
 
-        const int latencyAtRoot = info.nodeGraph.rootNode->getNodeProperties().latencyNumSamples;
+        const int latencyAtRoot = info.nodeGraph.latencyNumSamples;
         const int latencyAtInput = inputProps.latencyNumSamples;
 
         const int numSamplesLatencyToIntroduce = latencyAtRoot - latencyAtInput;

@@ -61,7 +61,7 @@ NodeRenderContext::NodeRenderContext (Renderer::RenderTask& owner_, Renderer::Pa
                                                         getPoolCreatorFunction (static_cast<tracktion::graph::ThreadPoolStrategy> (EditPlaybackContext::getThreadPoolStrategy())));
     nodePlayer->setNumThreads ((size_t) p.engine->getEngineBehaviour().getNumberOfCPUsToUseForAudio() - 1);
 
-    numLatencySamplesToDrop = nodePlayer->getNode()->getNodeProperties().latencyNumSamples;
+    numLatencySamplesToDrop = nodePlayer->getLatencySamples();
     r.time = r.time.withEnd (r.time.getEnd() + TimeDuration::fromSamples (numLatencySamplesToDrop, r.sampleRateForAudio));
 
     if (r.edit->getTransport().isPlayContextActive())

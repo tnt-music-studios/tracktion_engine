@@ -206,9 +206,7 @@ struct EditPlaybackContext::NodePlaybackContext
         blockSize = juce::roundToInt (blockSize * (1.0 + (10.0 * 0.01))); // max speed comp
         player.setLatencyCompensationEnabled (editPlaybackContext.edit.isLatencyCompensationEnabled());
         player.setNode (std::move (node), sampleRate, blockSize);
-
-        if (auto currentNode = player.getNode())
-            latencySamples = currentNode->getNodeProperties().latencyNumSamples;
+        latencySamples = player.getLatencySamples();
     }
 
     void clearNode()

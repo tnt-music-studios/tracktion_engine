@@ -46,7 +46,7 @@ public:
 
     void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info) override
     {
-        latencyNumSamples = info.nodeGraph.rootNode->getNodeProperties().latencyNumSamples;
+        latencyNumSamples = info.nodeGraph.latencyNumSamples;
 
         // Member variables have to be updated from the previous Node or if the graph gets
         // rebuilt during the countdown period, the playhead time will jump back
