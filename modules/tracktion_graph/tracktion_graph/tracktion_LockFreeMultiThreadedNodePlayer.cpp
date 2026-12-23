@@ -162,8 +162,14 @@ int LockFreeMultiThreadedNodePlayer::process (const Node::ProcessContext& pc)
 
 void LockFreeMultiThreadedNodePlayer::clearNode()
 {
+    // This has to be held for the whole call. If it was released after stopping the
+    // threads, a process call could get in and publish the current PreparedNode to
+    // the pool again just before it's destroyed, leaving the new threads to read it.
+    // N.B. It isn't recursive, so the pool is called directly here
+    const std::scoped_lock<RealTimeSpinLock> sl (processMutex);
+
     // N.B. The threads will be trying to read the preparedNodes so we need to actually stop these first
-    clearThreads();
+    threadPool->clearThreads();
 
     // The threads have now been stopped so it's safe to reset the current node
     // pointer, ensuring newly created threads can't read the cleared objects
@@ -174,7 +180,7 @@ void LockFreeMultiThreadedNodePlayer::clearNode()
     lastAudioBufferPoolPosted = nullptr;
     preparedNodeObject.clear();
 
-    createThreads();
+    threadPool->createThreads (numThreadsToUse.load(), audioWorkgroup);
 }
 
 //==============================================================================
